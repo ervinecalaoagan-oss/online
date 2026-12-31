@@ -4,6 +4,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans"
 .wrap{max-width:980px;margin:0 auto;padding:0 18px}
 header{background:linear-gradient(160deg,#ffe3f1,#ffb8dc 60%,#f9a0d0);color:#4a0f5c;border-bottom:4px solid var(--pink)}
 .top{text-align:center;padding:22px 0 10px}
+.logo{display:block;width:76px;height:76px;margin:0 auto 10px;border-radius:18px;box-shadow:0 8px 20px rgba(74,15,92,.22)}
 .top h1{font:400 clamp(2rem,8vw,3.2rem)/1.1 "Pacifico",cursive;margin:0;color:var(--plum)}
 .top h1 b{display:block;color:#4a0f5c;font-weight:400}
 .top p{display:inline-block;margin:14px 0 10px;padding:6px 20px;border-radius:999px;background:var(--pink);color:#fff;font-weight:700;font-size:.9rem;transform:rotate(-1.5deg)}
