@@ -1,13 +1,14 @@
 -- Mary Jane's Assistance - Cloudflare D1 schema
--- Apply locally:  npx wrangler d1 execute oneline --local --file=./schema.sql
--- Apply remotely: npx wrangler d1 execute oneline --remote --file=./schema.sql
+-- Apply locally:  npx wrangler d1 execute online --local --file=./schema.sql
+-- Apply remotely: npx wrangler d1 execute online --remote --file=./schema.sql
 
 CREATE TABLE IF NOT EXISTS users (
   username TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   role TEXT NOT NULL,
   pw TEXT NOT NULL,
-  at INTEGER NOT NULL
+  at INTEGER NOT NULL,
+  token_ver INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS applications (

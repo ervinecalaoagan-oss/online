@@ -4,10 +4,14 @@
 const STATUS = ['Received', 'Reviewing', 'Approved', 'Rejected'];
 const REQ = ['last', 'first', 'dob', 'sex', 'civil', 'mobile', 'email', 'addr', 'brgy', 'city', 'prov'];
 const OPT = ['mid'];
+const SEX_OPTS = ['Male', 'Female'];
+const CIVIL_OPTS = ['Single', 'Married', 'Widowed', 'Separated'];
+const WEAK_PASSWORDS = new Set(['p@ssw0rd', 'password', 'password1', 'password123', '12345678', '123456789', 'qwerty123', 'administrator', 'admin123']);
 const PBKDF2_ITERATIONS = 100000; // Cloudflare Workers Web Crypto max
 const SESSION_TTL_MS = 7 * 864e5;
 const SESSION_MAX_AGE = 604800;
 const MAX_BODY_BYTES = 100000;
+const DUMMY_PW_HASH = 'pbkdf2$100000$00112233445566778899aabbccddeeff$0000000000000000000000000000000000000000000000000000000000000000';
 
 const CSP =
   "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
@@ -56,11 +60,18 @@ function timingSafeEqual(a, b) {
 }
 
 // ---------- response helpers ----------
-function withSecurityHeaders(headers = new Headers()) {
+function withSecurityHeaders(headers = new Headers(), isAdminPath = false) {
   headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('X-Permitted-Cross-Domain-Policies', 'none');
   headers.set('Referrer-Policy', 'same-origin');
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   headers.set('Cache-Control', 'no-store');
   headers.set('Content-Security-Policy', CSP);
+  if (isAdminPath) headers.set('X-Robots-Tag', 'noindex, nofollow');
   return headers;
 }
 
@@ -70,8 +81,37 @@ function json(status, obj, extraHeaders) {
   return new Response(JSON.stringify(obj), { status, headers });
 }
 
+function cookieName(secure) {
+  return secure ? '__Host-mj' : 'mj';
+}
+
 function makeCookie(value, maxAge, secure) {
-  return `mj=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+  return `${cookieName(secure)}=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+}
+
+function clearCookies(secure) {
+  const headers = new Headers();
+  headers.append('Set-Cookie', makeCookie('', 0, secure));
+  if (secure) headers.append('Set-Cookie', 'mj=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Secure');
+  return headers;
+}
+
+function isSameOriginRequest(request, url) {
+  const secFetchSite = request.headers.get('sec-fetch-site');
+  if (secFetchSite === 'cross-site') return false;
+  const origin = request.headers.get('origin');
+  if (origin) {
+    return origin === url.origin;
+  }
+  const referer = request.headers.get('referer');
+  if (referer) {
+    try {
+      return new URL(referer).origin === url.origin;
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 async function readJsonBody(request) {
@@ -89,8 +129,15 @@ async function readJsonBody(request) {
   }
   if (!buf.byteLength) return {};
   try {
-    return JSON.parse(decoder.decode(buf));
-  } catch {
+    const parsed = JSON.parse(decoder.decode(buf));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      const err = new Error('Invalid JSON object');
+      err.code = 400;
+      throw err;
+    }
+    return parsed;
+  } catch (e) {
+    if (e && e.code) throw e;
     const err = new Error('Invalid JSON');
     err.code = 400;
     throw err;
@@ -98,19 +145,36 @@ async function readJsonBody(request) {
 }
 
 // ---------- validation ----------
+function stripCtrl(s) {
+  return s.replace(/[\u0000-\u001f\u007f]/g, '');
+}
+
 function cleanApp(src) {
+  if (!src || typeof src !== 'object' || Array.isArray(src)) return null;
   const d = {};
-  const input = src || {};
   for (const k of REQ.concat(OPT)) {
-    const v = String(input[k] == null ? '' : input[k]).trim().slice(0, 150);
+    const v = stripCtrl(String(src[k] == null ? '' : src[k])).trim().slice(0, 150);
     if (!v && REQ.includes(k)) return null;
     if (v) d[k] = v;
   }
-  if (!/^09[0-9]{9}$/.test(d.mobile) || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return null;
+  if (!/^09[0-9]{9}$/.test(d.mobile)) return null;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dob)) return null;
+  if (!SEX_OPTS.includes(d.sex)) return null;
+  if (!CIVIL_OPTS.includes(d.civil)) return null;
   return d;
 }
 
-const pwOk = p => typeof p === 'string' && p.length >= 8 && p.length <= 100;
+function pwError(p, username) {
+  if (typeof p !== 'string' || p.length < 8 || p.length > 100) {
+    return 'New password must be at least 8 characters.';
+  }
+  const low = p.trim().toLowerCase();
+  if (WEAK_PASSWORDS.has(low) || (username && low === username.toLowerCase())) {
+    return 'Please choose a stronger password that is not easy to guess.';
+  }
+  return '';
+}
 
 function generateRef() {
   const bytes = new Uint8Array(3);
@@ -143,7 +207,7 @@ async function verifyPw(password, stored) {
   return timingSafeEqual(actual, expected);
 }
 
-// ---------- session tokens (HMAC-SHA256) ----------
+// ---------- session tokens (HMAC-SHA256 + token_ver revocation) ----------
 async function importHmacKey(secret) {
   return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
@@ -154,8 +218,8 @@ async function signPayload(secret, payloadB64) {
   return toBase64Url(new Uint8Array(sig));
 }
 
-async function makeToken(secret, username) {
-  const payload = JSON.stringify({ u: username, e: Date.now() + SESSION_TTL_MS });
+async function makeToken(secret, username, tokenVer) {
+  const payload = JSON.stringify({ u: username, v: Number(tokenVer) || 0, e: Date.now() + SESSION_TTL_MS });
   const b64 = toBase64Url(encoder.encode(payload));
   const sig = await signPayload(secret, b64);
   return `${b64}.${sig}`;
@@ -171,21 +235,25 @@ async function readToken(secret, token) {
   if (!raw) return null;
   try {
     const obj = JSON.parse(decoder.decode(raw));
-    return obj && typeof obj.u === 'string' && obj.e > Date.now() ? obj.u : null;
+    if (!obj || typeof obj.u !== 'string' || obj.e <= Date.now()) return null;
+    return { u: obj.u, v: Number(obj.v) || 0 };
   } catch {
     return null;
   }
 }
 
-async function getAuth(request, env) {
+async function getAuth(request, env, secure) {
   if (!env.SECRET) return null;
   const cookie = request.headers.get('cookie') || '';
-  const m = /(?:^|;\s*)mj=([^;]+)/.exec(cookie);
+  const name = cookieName(secure).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp(`(?:^|;\\s*)${name}=([^;]+)`).exec(cookie);
   if (!m) return null;
-  const username = await readToken(env.SECRET, m[1]);
-  if (!username) return null;
-  const user = await env.DB.prepare('SELECT username, name, role FROM users WHERE username = ?').bind(username).first();
-  return user ? { u: user.username, name: user.name, role: user.role } : null;
+  const parsed = await readToken(env.SECRET, m[1]);
+  if (!parsed) return null;
+  const user = await env.DB.prepare('SELECT username, name, role, token_ver FROM users WHERE username = ?')
+    .bind(parsed.u).first();
+  if (!user || (Number(user.token_ver) || 0) !== parsed.v) return null;
+  return { u: user.username, name: user.name, role: user.role, token_ver: Number(user.token_ver) || 0 };
 }
 
 // ---------- admin bootstrap (first run only) ----------
@@ -200,7 +268,7 @@ async function ensureAdmin(env) {
       const pass = env.ADMIN_PASS || 'P@ssw0rd';
       const pw = await hashPw(pass);
       await env.DB.prepare(
-        'INSERT OR IGNORE INTO users (username, name, role, pw, at) VALUES (?, ?, ?, ?, ?)'
+        'INSERT OR IGNORE INTO users (username, name, role, pw, at, token_ver) VALUES (?, ?, ?, ?, ?, 0)'
       ).bind(au, 'Administrator', 'admin', pw, Date.now()).run();
       console.log(`Admin account created: ${au}${env.ADMIN_PASS ? '' : ' (default password, change it right away in the Account tab)'}`);
     }
@@ -213,36 +281,42 @@ function ipOf(request) {
   return request.headers.get('cf-connecting-ip') || 'local';
 }
 
-async function isLoginBlocked(db, ip) {
-  const row = await db.prepare('SELECT count, window_start FROM rate_limits WHERE key = ?').bind('login:' + ip).first();
-  return Boolean(row && row.count >= 8 && Date.now() - row.window_start < 10 * 60e3);
-}
-
-async function recordLoginFail(db, ip) {
-  const key = 'login:' + ip;
-  const now = Date.now();
-  const row = await db.prepare('SELECT count, window_start FROM rate_limits WHERE key = ?').bind(key).first();
-  if (!row || now - row.window_start >= 10 * 60e3) {
-    await db.prepare(
-      'INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start'
-    ).bind(key, now).run();
-  } else {
-    await db.prepare('UPDATE rate_limits SET count = count + 1 WHERE key = ?').bind(key).run();
+async function pruneOldRateLimits(db) {
+  if (Math.random() < 0.05) {
+    await db.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(Date.now() - 24 * 3600e3).run();
   }
 }
 
-async function clearLoginFail(db, ip) {
-  await db.prepare('DELETE FROM rate_limits WHERE key = ?').bind('login:' + ip).run();
+async function isBlocked(db, key, max, winMs) {
+  const row = await db.prepare('SELECT count, window_start FROM rate_limits WHERE key = ?').bind(key).first();
+  return Boolean(row && row.count >= max && Date.now() - row.window_start < winMs);
 }
 
-async function hitLimit(db, ip, prefix, max, winMs) {
-  const key = `${prefix}:${ip}`;
+async function recordHit(db, key, winMs) {
   const now = Date.now();
   const row = await db.prepare('SELECT count, window_start FROM rate_limits WHERE key = ?').bind(key).first();
   if (!row || now - row.window_start >= winMs) {
     await db.prepare(
       'INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start'
     ).bind(key, now).run();
+  } else {
+    await db.prepare('UPDATE rate_limits SET count = count + 1 WHERE key = ?').bind(key).run();
+  }
+  await pruneOldRateLimits(db);
+}
+
+async function clearKey(db, key) {
+  await db.prepare('DELETE FROM rate_limits WHERE key = ?').bind(key).run();
+}
+
+async function hitLimit(db, key, max, winMs) {
+  const now = Date.now();
+  const row = await db.prepare('SELECT count, window_start FROM rate_limits WHERE key = ?').bind(key).first();
+  if (!row || now - row.window_start >= winMs) {
+    await db.prepare(
+      'INSERT INTO rate_limits (key, count, window_start) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, window_start = excluded.window_start'
+    ).bind(key, now).run();
+    await pruneOldRateLimits(db);
     return false;
   }
   if (row.count >= max) return true;
@@ -278,8 +352,13 @@ async function handleApi(request, env, url) {
   const p = url.pathname;
   const secure = url.protocol === 'https:' || env.COOKIE_SECURE === '1';
 
-  if (m !== 'GET' && !/^application\/json/i.test(request.headers.get('content-type') || '')) {
-    return json(415, { error: 'Invalid request.' });
+  if (m !== 'GET') {
+    if (!isSameOriginRequest(request, url)) {
+      return json(403, { error: 'Cross-site requests are blocked.' });
+    }
+    if (!/^application\/json/i.test(request.headers.get('content-type') || '')) {
+      return json(415, { error: 'Invalid request.' });
+    }
   }
 
   // --- login / logout ---
@@ -290,36 +369,45 @@ async function handleApi(request, env, url) {
     }
     await ensureAdmin(env);
     const ip = ipOf(request);
-    if (await isLoginBlocked(env.DB, ip)) {
+    const ipKey = `login-ip:${ip}`;
+    if (await isBlocked(env.DB, ipKey, 8, 10 * 60e3)) {
       return json(429, { error: 'Too many failed attempts. Please wait 10 minutes.' });
     }
     const b = await readJsonBody(request);
-    const u = String(b.username || '').trim().toLowerCase();
-    const user = u ? await env.DB.prepare('SELECT username, name, role, pw FROM users WHERE username = ?').bind(u).first() : null;
-    if (!user || !(await verifyPw(String(b.password || ''), user.pw))) {
-      await recordLoginFail(env.DB, ip);
+    const u = String(b.username || '').trim().toLowerCase().slice(0, 60);
+    const userKey = `login-user:${u || 'unknown'}`;
+    if (u && (await isBlocked(env.DB, userKey, 12, 10 * 60e3))) {
+      return json(429, { error: 'Account temporarily locked due to too many failed attempts. Please wait 10 minutes.' });
+    }
+    const user = u
+      ? await env.DB.prepare('SELECT username, name, role, pw, token_ver FROM users WHERE username = ?').bind(u).first()
+      : null;
+    const ok = await verifyPw(String(b.password || ''), user ? user.pw : DUMMY_PW_HASH);
+    if (!user || !ok) {
+      await recordHit(env.DB, ipKey, 10 * 60e3);
+      if (u) await recordHit(env.DB, userKey, 10 * 60e3);
       return json(401, { error: 'Incorrect username or password.' });
     }
-    await clearLoginFail(env.DB, ip);
-    const token = await makeToken(env.SECRET, u);
+    await Promise.all([clearKey(env.DB, ipKey), clearKey(env.DB, userKey)]);
+    const token = await makeToken(env.SECRET, u, user.token_ver);
     return json(200, { username: u, name: user.name, role: user.role }, {
       'Set-Cookie': makeCookie(token, SESSION_MAX_AGE, secure)
     });
   }
 
   if (m === 'POST' && p === '/api/logout') {
-    return json(200, {}, { 'Set-Cookie': makeCookie('', 0, secure) });
+    return json(200, {}, clearCookies(secure));
   }
 
   // --- public: submit application ---
   if (m === 'POST' && p === '/api/applications') {
-    if (await hitLimit(env.DB, ipOf(request), 'apply', 10, 3600e3)) {
+    if (await hitLimit(env.DB, `apply:${ipOf(request)}`, 10, 3600e3)) {
       return json(429, { error: 'Too many applications from this device. Please try again later.' });
     }
     const b = await readJsonBody(request);
     if (b.website) return json(200, { ref: 'MJ-000000' }); // honeypot
     const d = cleanApp(b.data);
-    const type = String(b.type || '').trim().slice(0, 80);
+    const type = stripCtrl(String(b.type || '')).trim().slice(0, 80);
     if (!d || !type) return json(400, { error: 'The form is incomplete or has invalid entries.' });
 
     const now = Date.now();
@@ -343,7 +431,7 @@ async function handleApi(request, env, url) {
 
   // --- public: track application ---
   if (m === 'GET' && p.startsWith('/api/track/')) {
-    if (await hitLimit(env.DB, ipOf(request), 'track', 30, 600e3)) {
+    if (await hitLimit(env.DB, `track:${ipOf(request)}`, 30, 600e3)) {
       return json(429, { error: 'Too many attempts. Please wait a few minutes.' });
     }
     const tm = /^\/api\/track\/(MJ-[0-9A-F]{6})$/.exec(p);
@@ -360,7 +448,7 @@ async function handleApi(request, env, url) {
   }
 
   // --- protected routes ---
-  const me = await getAuth(request, env);
+  const me = await getAuth(request, env, secure);
   if (!me) return json(401, { error: 'Please log in first.' });
   const isAdmin = me.role === 'admin';
 
@@ -369,15 +457,21 @@ async function handleApi(request, env, url) {
   }
 
   if (m === 'POST' && p === '/api/password') {
+    if (await hitLimit(env.DB, `pw:${ipOf(request)}`, 10, 600e3)) {
+      return json(429, { error: 'Too many attempts. Please wait a few minutes.' });
+    }
     const b = await readJsonBody(request);
-    const user = await env.DB.prepare('SELECT pw FROM users WHERE username = ?').bind(me.u).first();
+    const user = await env.DB.prepare('SELECT pw, token_ver FROM users WHERE username = ?').bind(me.u).first();
     if (!user || !(await verifyPw(String(b.old || ''), user.pw))) {
       return json(400, { error: 'Current password is incorrect.' });
     }
-    if (!pwOk(b.new)) return json(400, { error: 'New password must be at least 8 characters.' });
+    const pErr = pwError(b.new, me.u);
+    if (pErr) return json(400, { error: pErr });
     const nextPw = await hashPw(b.new);
-    await env.DB.prepare('UPDATE users SET pw = ? WHERE username = ?').bind(nextPw, me.u).run();
-    return json(200, {});
+    const nextVer = (Number(user.token_ver) || 0) + 1;
+    await env.DB.prepare('UPDATE users SET pw = ?, token_ver = ? WHERE username = ?').bind(nextPw, nextVer, me.u).run();
+    const freshToken = await makeToken(env.SECRET, me.u, nextVer);
+    return json(200, {}, { 'Set-Cookie': makeCookie(freshToken, SESSION_MAX_AGE, secure) });
   }
 
   if (m === 'GET' && p === '/api/applications') {
@@ -413,7 +507,7 @@ async function handleApi(request, env, url) {
       if (!STATUS.includes(b.status)) return json(400, { error: 'Invalid status.' });
       nextStatus = b.status;
     }
-    if (b.note !== undefined) nextNote = String(b.note).slice(0, 300);
+    if (b.note !== undefined) nextNote = stripCtrl(String(b.note)).slice(0, 300);
     const upd = Date.now();
     await env.DB.prepare('UPDATE applications SET status = ?, note = ?, upd = ? WHERE ref = ?')
       .bind(nextStatus, nextNote, upd, mm[1]).run();

@@ -7,8 +7,8 @@
     "start": "node server.js",
     "cf:dev": "wrangler dev",
     "cf:deploy": "wrangler deploy",
-    "cf:db:init": "wrangler d1 execute oneline --local --file=./schema.sql",
-    "cf:db:init:remote": "wrangler d1 execute oneline --remote --file=./schema.sql"
+    "cf:db:init": "wrangler d1 execute online --local --file=./schema.sql",
+    "cf:db:init:remote": "wrangler d1 execute online --remote --file=./schema.sql"
   },
   "engines": {
     "node": ">=18"
