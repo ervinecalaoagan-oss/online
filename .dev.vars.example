@@ -1,0 +1,7 @@
+# Copy this file to .dev.vars for local testing with `npm run cf:dev`.
+# For production on Cloudflare, run: npx wrangler secret put SECRET
+SECRET=replace-with-a-long-random-secret
+
+# Optional: only used when creating the very first admin account in D1
+# ADMIN_USER=administrator
+# ADMIN_PASS=change-this-strong-password

@@ -1,0 +1,16 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "mary-janes-assistance"
+main = "src/worker.js"
+compatibility_date = "2026-12-17"
+
+# Serve the existing frontend from ./public and run the Worker for /api/* routes
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# Cloudflare D1 database
+[[d1_databases]]
+binding = "DB"
+database_name = "mj-assistance-db"
+database_id = "10cd8568-fc29-48d5-8de8-e194ac4b8a75"
