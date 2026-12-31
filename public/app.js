@@ -36,29 +36,69 @@ function viewSvc() {
 
 // ---------- form ----------
 function viewForm() {
-  const st = fs, ins = {}, errs = {}, last = STEPS.length - 1;
-  app.append(h('h2', {}, st.type), h('p', { class: 'lead' }, 'Fields marked * are required.'),
-    h('ol', { class: 'steps' }, STEPS.map((s, i) => h('li', { class: i < st.step ? 'done' : i === st.step ? 'now' : '' }, h('span', {}, s)))));
+  const st = fs, isSSS = st.type === SSS_TYPE;
+  const steps = isSSS ? SSS_STEPS : STEPS;
+  const stepSections = isSSS ? SSS_SECTIONS : FIELDS.map(fsList => [{ title: '', fields: fsList }]);
+  const labMap = labelsFor(st.type);
+  const ins = {}, errs = {}, wrappers = {}, last = steps.length - 1;
+  app.append(h('h2', {}, st.type), h('p', { class: 'lead' }, isSSS ? 'FILL OUT FORM CORRECTLY — Fields marked * are required.' : 'Fields marked * are required.'),
+    h('ol', { class: 'steps' }, steps.map((s, i) => h('li', { class: i < st.step ? 'done' : i === st.step ? 'now' : '' }, h('span', {}, s)))));
   const form = h('form', { class: 'card', novalidate: true }), msg = h('div', { class: 'err', role: 'alert' }),
     hp = h('input', { class: 'hp', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
   let agree = null;
-  if (st.step < last) {
-    const g = h('div', { class: 'grid' });
-    FIELDS[st.step].forEach(f => {
-      const id = 'f_' + f.k, v = st.data[f.k] || '';
-      const inp = f.s ? h('select', { id }, h('option', { value: '' }, 'Select'), f.s.map(o => h('option', { value: o, selected: o === v }, o)))
-        : h('input', { id, type: f.t || 'text', value: v, placeholder: f.p });
-      ins[f.k] = inp; errs[f.k] = h('div', { class: 'err' });
-      g.append(h('div', {}, h('label', { for: id }, f.l + (f.r ? ' *' : '')), inp, errs[f.k]));
+  const activeFields = [];
+  const getVal = k => {
+    const inp = ins[k];
+    if (!inp) return st.data[k] || '';
+    if (Array.isArray(inp)) { const ck = inp.find(el => el.checked); return ck ? ck.value : ''; }
+    return inp.value.trim();
+  };
+  const syncConditional = () => {
+    activeFields.forEach(f => {
+      if (!f.showWhen) return;
+      const show = getVal(f.showWhen.k) === f.showWhen.v;
+      wrappers[f.k].hidden = !show;
+      if (!show && ins[f.k]) { ins[f.k].value = ''; errs[f.k].textContent = ''; ins[f.k].classList.remove('invalid'); }
     });
-    form.append(g);
+  };
+  if (st.step < last) {
+    stepSections[st.step].forEach((sec, si) => {
+      if (sec.title) form.append(h('h3', { class: si === 0 ? 'fsec first' : 'fsec' }, sec.title));
+      const g = h('div', { class: 'grid' });
+      sec.fields.forEach(f => {
+        activeFields.push(f);
+        const id = 'f_' + f.k, v = st.data[f.k] || '';
+        errs[f.k] = h('div', { class: 'err' });
+        let wrap;
+        if (f.radio) {
+          const radios = [];
+          const box = h('div', { class: 'radios', role: 'radiogroup', 'aria-label': f.l }, f.radio.map(opt => {
+            const rid = id + '_' + opt.replace(/\W+/g, '_').toLowerCase();
+            const r = h('input', { id: rid, type: 'radio', name: f.k, value: opt, checked: opt === v, onchange: syncConditional });
+            radios.push(r);
+            return h('label', { class: 'radio', for: rid }, r, h('span', {}, opt));
+          }));
+          ins[f.k] = radios;
+          wrap = h('div', { class: 'span2' }, h('label', {}, f.l + (f.r ? ' *' : '')), box, errs[f.k]);
+        } else {
+          const inp = f.s ? h('select', { id }, h('option', { value: '' }, 'Select'), f.s.map(o => h('option', { value: o, selected: o === v }, o)))
+            : h('input', { id, type: f.t || 'text', value: v, placeholder: f.p });
+          ins[f.k] = inp;
+          wrap = h('div', { class: f.showWhen ? 'subbox' : '' }, h('label', { for: id }, f.l + ((f.r || f.rWhen) ? ' *' : '')), inp, errs[f.k]);
+        }
+        wrappers[f.k] = wrap;
+        g.append(wrap);
+      });
+      form.append(g);
+    });
+    syncConditional();
   } else {
     const dl = h('dl', { class: 'review' });
-    Object.keys(LAB).forEach(k => { if (st.data[k]) dl.append(h('dt', {}, LAB[k]), h('dd', {}, st.data[k])); });
+    Object.keys(labMap).forEach(k => { if (st.data[k]) dl.append(h('dt', {}, labMap[k]), h('dd', {}, st.data[k])); });
     agree = h('input', { type: 'checkbox', id: 'agree' });
     form.append(dl, h('label', { class: 'check', for: 'agree' }, agree, h('span', {}, 'I confirm that all the information I provided is true and complete. I understand that giving false information may have legal consequences.')));
   }
-  const collect = () => { for (const k in ins) st.data[k] = ins[k].value.trim(); };
+  const collect = () => { activeFields.forEach(f => { st.data[f.k] = getVal(f.k); }); };
   form.append(msg, hp, h('div', { class: 'actions' },
     h('button', { class: 'btn s', type: 'button', onclick: () => { collect(); if (st.step === 0) setView('svc'); else { st.step--; render(); } } }, st.step === 0 ? 'Cancel' : 'Back'),
     h('button', { class: 'btn p', type: 'submit' }, st.step === last ? 'Submit application' : 'Next')));
@@ -66,11 +106,14 @@ function viewForm() {
     e.preventDefault(); msg.textContent = '';
     if (st.step < last) {
       collect(); let first = null;
-      FIELDS[st.step].forEach(f => {
+      activeFields.forEach(f => {
+        if (f.showWhen && getVal(f.showWhen.k) !== f.showWhen.v) { errs[f.k].textContent = ''; return; }
         const v = st.data[f.k] || ''; let m = '';
-        if (f.r && !v) m = 'This field is required.'; else if (v && f.re && !f.re.test(v)) m = f.m;
-        errs[f.k].textContent = m; ins[f.k].classList.toggle('invalid', !!m);
-        if (m && !first) first = ins[f.k];
+        const req = f.r || (f.rWhen && f.showWhen && getVal(f.showWhen.k) === f.showWhen.v);
+        if (req && !v) m = 'This field is required.'; else if (v && f.re && !f.re.test(v)) m = f.m;
+        errs[f.k].textContent = m;
+        if (!Array.isArray(ins[f.k])) ins[f.k].classList.toggle('invalid', !!m);
+        if (m && !first) first = Array.isArray(ins[f.k]) ? ins[f.k][0] : ins[f.k];
       });
       if (first) return first.focus();
       st.step++; render();

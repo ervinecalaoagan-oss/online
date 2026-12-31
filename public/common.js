@@ -30,7 +30,92 @@ const FIELDS = [
    { k: 'email', l: 'Email', t: 'email', r: 1, re: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, m: 'Enter a valid email address.' },
    { k: 'addr', l: 'Address (house no., street)', r: 1 }, { k: 'brgy', l: 'Barangay', r: 1 }, { k: 'city', l: 'City / Municipality', r: 1 }, { k: 'prov', l: 'Province', r: 1 }]
 ];
-const LAB = {}; FIELDS.forEach(g => g.forEach(f => LAB[f.k] = f.l));
+
+const SSS_TYPE = 'SSS - New Registration';
+const SSS_STEPS = ['Personal', 'Parents', 'Beneficiaries & Purpose', 'Review'];
+const SSS_SECTIONS = [
+  [
+    {
+      title: 'Personal Information',
+      fields: [
+        { k: 'last', l: 'Last Name', r: 1 },
+        { k: 'first', l: 'First Name', r: 1 },
+        { k: 'mid', l: 'Middle Name' },
+        { k: 'dob', l: 'Bday (Date of Birth)', t: 'date', r: 1 },
+        { k: 'sex', l: 'Gender', s: ['Male', 'Female'], r: 1 },
+        { k: 'civil', l: 'Status', s: ['Single', 'Married', 'Widowed', 'Separated'], r: 1 },
+        { k: 'nationality', l: 'Nationality', r: 1, p: 'e.g. Filipino' },
+        { k: 'religion', l: 'Religion', r: 1 },
+        { k: 'height', l: 'Height', r: 1, p: 'e.g. 165 cm or 5\'5"' },
+        { k: 'weight', l: 'Weight', r: 1, p: 'e.g. 60 kg' },
+        { k: 'pob', l: 'Place of Birth', r: 1 },
+        { k: 'addr', l: 'Address with Brgy', r: 1, p: 'House no., Street, Barangay, City, Province' },
+        { k: 'mobile', l: 'Cel / Tel No.', t: 'tel', r: 1, p: '09XXXXXXXXX or landline', re: /^[0-9+\-\s()]{7,20}$/, m: 'Enter a valid cellphone or telephone number.' },
+        { k: 'email', l: 'Email', t: 'email', r: 1, re: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, m: 'Enter a valid email address.' }
+      ]
+    }
+  ],
+  [
+    {
+      title: 'Complete Name of Father',
+      fields: [
+        { k: 'father_last', l: 'Father Last Name', r: 1 },
+        { k: 'father_first', l: 'Father First Name', r: 1 },
+        { k: 'father_mid', l: 'Father Middle Name' },
+        { k: 'father_suffix', l: 'Father Suffix (Jr., Sr., etc.)', p: 'Optional' },
+        { k: 'father_dob', l: 'Father Bdate', t: 'date', r: 1 }
+      ]
+    },
+    {
+      title: 'Complete Maiden Name of Mother',
+      fields: [
+        { k: 'mother_last', l: 'Mother Last Name', r: 1 },
+        { k: 'mother_first', l: 'Mother First Name', r: 1 },
+        { k: 'mother_mid', l: 'Mother Middle Name' },
+        { k: 'mother_suffix', l: 'Mother Suffix (Jr., Sr., etc.)', p: 'Optional' },
+        { k: 'mother_dob', l: 'Mother Bdate', t: 'date', r: 1 }
+      ]
+    }
+  ],
+  [
+    {
+      title: 'Beneficiaries',
+      fields: [
+        { k: 'spouse_name', l: 'Maiden Name ng Asawa (kung kasal)', p: 'Optional' },
+        { k: 'spouse_dob', l: 'Asawa Bday', t: 'date' }
+      ]
+    },
+    {
+      title: 'Mga Anak at Bday',
+      fields: [
+        { k: 'child_1', l: '1. Anak at Bday', p: 'Full name - YYYY-MM-DD (optional)' },
+        { k: 'child_2', l: '2. Anak at Bday', p: 'Full name - YYYY-MM-DD (optional)' },
+        { k: 'child_3', l: '3. Anak at Bday', p: 'Full name - YYYY-MM-DD (optional)' }
+      ]
+    },
+    {
+      title: 'Mga Kapatid at Bday (18 below)',
+      fields: [
+        { k: 'sibling_1', l: '1. Kapatid at Bday', p: 'Full name - YYYY-MM-DD (optional)' },
+        { k: 'sibling_2', l: '2. Kapatid at Bday', p: 'Full name - YYYY-MM-DD (optional)' }
+      ]
+    },
+    {
+      title: 'Purpose of Application?',
+      fields: [
+        { k: 'purpose', l: 'Purpose of Application', radio: ['For Employment', 'Self Employed'], r: 1 },
+        { k: 'business', l: 'Business (If Self-Employed)', showWhen: { k: 'purpose', v: 'Self Employed' }, rWhen: 1 },
+        { k: 'monthly_income', l: 'Estimated Monthly Income (If Self-Employed)', p: 'e.g. PHP 15,000', showWhen: { k: 'purpose', v: 'Self Employed' }, rWhen: 1 }
+      ]
+    }
+  ]
+];
+
+const LAB = {};
+FIELDS.forEach(g => g.forEach(f => LAB[f.k] = f.l));
+const SSS_LAB = {};
+SSS_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => SSS_LAB[f.k] = f.l)));
+function labelsFor(type) { return type === SSS_TYPE ? SSS_LAB : LAB; }
 
 let me = null, view = '';
 let LOGIN_LEAD = 'Log in with your account.';

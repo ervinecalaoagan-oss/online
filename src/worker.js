@@ -149,8 +149,43 @@ function stripCtrl(s) {
   return s.replace(/[\u0000-\u001f\u007f]/g, '');
 }
 
-function cleanApp(src) {
+const SSS_TYPE = 'SSS - New Registration';
+const SSS_REQ = [
+  'last', 'first', 'dob', 'sex', 'civil', 'nationality', 'religion', 'height', 'weight', 'pob', 'addr', 'mobile', 'email',
+  'father_last', 'father_first', 'father_dob',
+  'mother_last', 'mother_first', 'mother_dob',
+  'purpose'
+];
+const SSS_OPT = [
+  'mid', 'father_mid', 'father_suffix', 'mother_mid', 'mother_suffix',
+  'spouse_name', 'spouse_dob',
+  'child_1', 'child_2', 'child_3',
+  'sibling_1', 'sibling_2',
+  'business', 'monthly_income'
+];
+const PURPOSE_OPTS = ['For Employment', 'Self Employed'];
+
+function cleanApp(src, type) {
   if (!src || typeof src !== 'object' || Array.isArray(src)) return null;
+  if (type === SSS_TYPE) {
+    const d = {};
+    for (const k of SSS_REQ.concat(SSS_OPT)) {
+      const v = stripCtrl(String(src[k] == null ? '' : src[k])).trim().slice(0, 150);
+      if (!v && SSS_REQ.includes(k)) return null;
+      if (v) d[k] = v;
+    }
+    if (!/^[0-9+\-\s()]{7,20}$/.test(d.mobile)) return null;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dob)) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.father_dob)) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.mother_dob)) return null;
+    if (d.spouse_dob && !/^\d{4}-\d{2}-\d{2}$/.test(d.spouse_dob)) return null;
+    if (!SEX_OPTS.includes(d.sex)) return null;
+    if (!CIVIL_OPTS.includes(d.civil)) return null;
+    if (!PURPOSE_OPTS.includes(d.purpose)) return null;
+    if (d.purpose === 'Self Employed' && (!d.business || !d.monthly_income)) return null;
+    return d;
+  }
   const d = {};
   for (const k of REQ.concat(OPT)) {
     const v = stripCtrl(String(src[k] == null ? '' : src[k])).trim().slice(0, 150);
@@ -406,8 +441,8 @@ async function handleApi(request, env, url) {
     }
     const b = await readJsonBody(request);
     if (b.website) return json(200, { ref: 'MJ-000000' }); // honeypot
-    const d = cleanApp(b.data);
     const type = stripCtrl(String(b.type || '')).trim().slice(0, 80);
+    const d = cleanApp(b.data, type);
     if (!d || !type) return json(400, { error: 'The form is incomplete or has invalid entries.' });
 
     const now = Date.now();

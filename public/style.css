@@ -69,3 +69,11 @@ footer h3{font-size:1.05rem}footer p{margin:0}footer a{color:#ffd0ea}footer .fin
 .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .go.danger{background:var(--err)}.go.danger:hover{background:#8f1d17}
 .pad{padding:12px}
+.fsec{font-size:1.05rem;color:var(--plum);margin:24px 0 12px;padding-top:16px;border-top:2px solid var(--line)}
+.fsec.first{margin-top:0;padding-top:0;border-top:0}
+.span2{grid-column:1 / -1}
+.radios{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
+.radio{display:flex;align-items:center;gap:8px;margin:0;padding:10px 14px;border:1.5px solid var(--line);border-radius:8px;cursor:pointer;font-weight:600;background:var(--surface)}
+.radio input{width:auto;margin:0}
+.subbox{background:#faf4fb;border:1px solid var(--line);border-radius:8px;padding:12px}
+.subbox label{margin-top:0}

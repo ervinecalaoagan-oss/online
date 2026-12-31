@@ -42,7 +42,8 @@ async function viewDash() {
       const dr = h('tr', { class: 'detail', hidden: true }), rr = h('tr', { class: 'detail', hidden: true });
       const s = h('select', { 'aria-label': 'Status of ' + a.ref, onchange: () => patch(a, { status: s.value }, s) },
         STATUSES.map(o => h('option', { value: o, selected: o === a.status }, o)));
-      const dl = h('dl', { class: 'review' }); Object.keys(LAB).forEach(k => { if (a.data[k]) dl.append(h('dt', {}, LAB[k]), h('dd', {}, a.data[k])); });
+      const labMap = labelsFor(a.type);
+      const dl = h('dl', { class: 'review' }); Object.keys(labMap).forEach(k => { if (a.data[k]) dl.append(h('dt', {}, labMap[k]), h('dd', {}, a.data[k])); });
       dr.append(h('td', { colspan: '6' }, dl));
       const note = h('textarea', { rows: '2', 'aria-label': 'Remarks', placeholder: 'Write a remark. The customer sees it when they track their application.' }, a.note || '');
       const ok = h('span', { class: 'ok' }), hint = h('div', { class: 'hint' });
