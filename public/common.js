@@ -144,20 +144,77 @@ const TIN_SECTIONS = [
   ]
 ];
 
+const PH_TYPE = 'PhilHealth - New Member';
+const PH_STEPS = ['Personal', 'Address', 'Parents', 'Review'];
+const PH_SECTIONS = [
+  [
+    {
+      title: 'Personal Information',
+      fields: [
+        { k: 'last', l: 'Last Name', r: 1 },
+        { k: 'first', l: 'First Name', r: 1 },
+        { k: 'suffix', l: 'Suffix', p: 'Jr., Sr., III (optional)' },
+        { k: 'mid', l: 'Middle Name' },
+        { k: 'dob', l: 'Bday', t: 'date', r: 1 },
+        { k: 'pob', l: 'Bplace', r: 1 },
+        { k: 'sex', l: 'Sex', s: ['Male', 'Female'], r: 1 },
+        { k: 'civil', l: 'Status', s: ['Single', 'Married', 'Widowed', 'Separated'], r: 1 },
+        { k: 'mobile', l: 'CP #', t: 'tel', r: 1, p: '09XXXXXXXXX', re: /^[0-9+\-\s()]{7,20}$/, m: 'Enter a valid cellphone number.' }
+      ]
+    }
+  ],
+  [
+    {
+      title: 'Complete Address',
+      fields: [
+        { k: 'house_purok', l: 'House # / Purok', r: 1 },
+        { k: 'street', l: 'Street', p: 'Optional' },
+        { k: 'subdivision', l: 'Subdivision', p: 'Optional' },
+        { k: 'brgy', l: 'Barangay', r: 1 },
+        { k: 'city', l: 'Municipality', r: 1 },
+        { k: 'prov', l: 'City / Province', r: 1 },
+        { k: 'zipcode', l: 'Zipcode', r: 1, p: 'e.g. 1000', re: /^[0-9]{4}$/, m: 'Enter a 4-digit zipcode.' }
+      ]
+    }
+  ],
+  [
+    {
+      title: 'Mother Maiden Info',
+      fields: [
+        { k: 'mother_last', l: 'Mother Last Name', r: 1 },
+        { k: 'mother_first', l: 'Mother First Name', r: 1 },
+        { k: 'mother_mid', l: 'Mother Middle Name' }
+      ]
+    },
+    {
+      title: 'Father Info',
+      fields: [
+        { k: 'father_last', l: 'Father Last Name', r: 1 },
+        { k: 'father_first', l: 'Father First Name', r: 1 },
+        { k: 'father_mid', l: 'Father Middle Name' }
+      ]
+    }
+  ]
+];
+
 const LAB = {};
 FIELDS.forEach(g => g.forEach(f => LAB[f.k] = f.l));
 const SSS_LAB = {};
 SSS_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => SSS_LAB[f.k] = f.l)));
 const TIN_LAB = {};
 TIN_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => TIN_LAB[f.k] = f.l)));
+const PH_LAB = {};
+PH_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => PH_LAB[f.k] = f.l)));
 function labelsFor(type) {
   if (isFullReg(type)) return SSS_LAB;
   if (type === TIN_TYPE) return TIN_LAB;
+  if (type === PH_TYPE) return PH_LAB;
   return LAB;
 }
 function formConfigFor(type) {
   if (isFullReg(type)) return { steps: SSS_STEPS, sections: SSS_SECTIONS, lead: 'FILL OUT FORM CORRECTLY — Fields marked * are required.' };
   if (type === TIN_TYPE) return { steps: TIN_STEPS, sections: TIN_SECTIONS, lead: 'Fields marked * are required.' };
+  if (type === PH_TYPE) return { steps: PH_STEPS, sections: PH_SECTIONS, lead: 'Fields marked * are required.' };
   return { steps: STEPS, sections: FIELDS.map(fsList => [{ title: '', fields: fsList }]), lead: 'Fields marked * are required.' };
 }
 
