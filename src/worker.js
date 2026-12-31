@@ -161,6 +161,9 @@ const PH_REQ = [
   'father_last', 'father_first'
 ];
 const PH_OPT = ['suffix', 'mid', 'street', 'subdivision', 'mother_mid', 'father_mid'];
+const VERIFY_TYPES = new Set(['SSS - SSS # Verify']);
+const VERIFY_REQ = ['first', 'last', 'dob'];
+const VERIFY_OPT = ['mid'];
 const SSS_REQ = [
   'last', 'first', 'dob', 'sex', 'civil', 'nationality', 'religion', 'height', 'weight', 'pob', 'addr', 'mobile', 'email',
   'father_last', 'father_first', 'father_dob',
@@ -223,6 +226,16 @@ function cleanApp(src, type) {
     if (!/^[0-9]{4}$/.test(d.zipcode)) return null;
     if (!SEX_OPTS.includes(d.sex)) return null;
     if (!CIVIL_OPTS.includes(d.civil)) return null;
+    return d;
+  }
+  if (VERIFY_TYPES.has(type)) {
+    const d = {};
+    for (const k of VERIFY_REQ.concat(VERIFY_OPT)) {
+      const v = stripCtrl(String(src[k] == null ? '' : src[k])).trim().slice(0, 150);
+      if (!v && VERIFY_REQ.includes(k)) return null;
+      if (v) d[k] = v;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dob)) return null;
     return d;
   }
   const d = {};

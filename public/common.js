@@ -197,6 +197,22 @@ const PH_SECTIONS = [
   ]
 ];
 
+const VERIFY_TYPES = new Set(['SSS - SSS # Verify']);
+const VERIFY_STEPS = ['Details', 'Review'];
+const VERIFY_SECTIONS = [
+  [
+    {
+      title: 'Verification Details',
+      fields: [
+        { k: 'first', l: 'First Name', r: 1 },
+        { k: 'mid', l: 'Middle Name' },
+        { k: 'last', l: 'Last Name', r: 1 },
+        { k: 'dob', l: 'Birthdate', t: 'date', r: 1 }
+      ]
+    }
+  ]
+];
+
 const LAB = {};
 FIELDS.forEach(g => g.forEach(f => LAB[f.k] = f.l));
 const SSS_LAB = {};
@@ -205,16 +221,20 @@ const TIN_LAB = {};
 TIN_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => TIN_LAB[f.k] = f.l)));
 const PH_LAB = {};
 PH_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => PH_LAB[f.k] = f.l)));
+const VERIFY_LAB = {};
+VERIFY_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => VERIFY_LAB[f.k] = f.l)));
 function labelsFor(type) {
   if (isFullReg(type)) return SSS_LAB;
   if (type === TIN_TYPE) return TIN_LAB;
   if (type === PH_TYPE) return PH_LAB;
+  if (VERIFY_TYPES.has(type)) return VERIFY_LAB;
   return LAB;
 }
 function formConfigFor(type) {
   if (isFullReg(type)) return { steps: SSS_STEPS, sections: SSS_SECTIONS, lead: 'FILL OUT FORM CORRECTLY — Fields marked * are required.' };
   if (type === TIN_TYPE) return { steps: TIN_STEPS, sections: TIN_SECTIONS, lead: 'Fields marked * are required.' };
   if (type === PH_TYPE) return { steps: PH_STEPS, sections: PH_SECTIONS, lead: 'Fields marked * are required.' };
+  if (VERIFY_TYPES.has(type)) return { steps: VERIFY_STEPS, sections: VERIFY_SECTIONS, lead: 'Fields marked * are required.' };
   return { steps: STEPS, sections: FIELDS.map(fsList => [{ title: '', fields: fsList }]), lead: 'Fields marked * are required.' };
 }
 
