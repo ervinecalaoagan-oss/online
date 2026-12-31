@@ -36,12 +36,12 @@ function viewSvc() {
 
 // ---------- form ----------
 function viewForm() {
-  const st = fs, isSSS = isFullReg(st.type);
-  const steps = isSSS ? SSS_STEPS : STEPS;
-  const stepSections = isSSS ? SSS_SECTIONS : FIELDS.map(fsList => [{ title: '', fields: fsList }]);
+  const st = fs, cfg = formConfigFor(st.type);
+  const steps = cfg.steps;
+  const stepSections = cfg.sections;
   const labMap = labelsFor(st.type);
   const ins = {}, errs = {}, wrappers = {}, last = steps.length - 1;
-  app.append(h('h2', {}, st.type), h('p', { class: 'lead' }, isSSS ? 'FILL OUT FORM CORRECTLY — Fields marked * are required.' : 'Fields marked * are required.'),
+  app.append(h('h2', {}, st.type), h('p', { class: 'lead' }, cfg.lead),
     h('ol', { class: 'steps' }, steps.map((s, i) => h('li', { class: i < st.step ? 'done' : i === st.step ? 'now' : '' }, h('span', {}, s)))));
   const form = h('form', { class: 'card', novalidate: true }), msg = h('div', { class: 'err', role: 'alert' }),
     hp = h('input', { class: 'hp', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });

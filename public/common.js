@@ -112,11 +112,54 @@ const SSS_SECTIONS = [
   ]
 ];
 
+const TIN_TYPE = 'TIN (BIR) - TIN New Member with ID';
+const TIN_STEPS = ['Personal', 'Family & Contact', 'Review'];
+const TIN_SECTIONS = [
+  [
+    {
+      title: 'Personal Information',
+      fields: [
+        { k: 'last', l: 'Last Name', r: 1 },
+        { k: 'first', l: 'First Name', r: 1 },
+        { k: 'mid', l: 'Middle Name' },
+        { k: 'dob', l: 'Birthdate', t: 'date', r: 1 },
+        { k: 'civil', l: 'Status', s: ['Single', 'Married', 'Widowed', 'Separated'], r: 1 },
+        { k: 'sex', l: 'Gender', s: ['Male', 'Female'], r: 1 },
+        { k: 'pob', l: 'Birthplace', r: 1 }
+      ]
+    }
+  ],
+  [
+    {
+      title: 'Family & Contact',
+      fields: [
+        { k: 'father_name', l: "Father's Name", r: 1 },
+        { k: 'mother_name', l: "Mother's Name", r: 1 },
+        { k: 'spouse_name', l: 'Spouse Name', p: 'Optional (if married)' },
+        { k: 'mobile', l: 'CP Number', t: 'tel', r: 1, p: '09XXXXXXXXX', re: /^[0-9+\-\s()]{7,20}$/, m: 'Enter a valid cellphone number.' },
+        { k: 'email', l: 'Email', t: 'email', r: 1, re: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, m: 'Enter a valid email address.' },
+        { k: 'addr', l: 'Complete Address', r: 1, p: 'House no., Street, Barangay, City, Province' }
+      ]
+    }
+  ]
+];
+
 const LAB = {};
 FIELDS.forEach(g => g.forEach(f => LAB[f.k] = f.l));
 const SSS_LAB = {};
 SSS_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => SSS_LAB[f.k] = f.l)));
-function labelsFor(type) { return isFullReg(type) ? SSS_LAB : LAB; }
+const TIN_LAB = {};
+TIN_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => TIN_LAB[f.k] = f.l)));
+function labelsFor(type) {
+  if (isFullReg(type)) return SSS_LAB;
+  if (type === TIN_TYPE) return TIN_LAB;
+  return LAB;
+}
+function formConfigFor(type) {
+  if (isFullReg(type)) return { steps: SSS_STEPS, sections: SSS_SECTIONS, lead: 'FILL OUT FORM CORRECTLY — Fields marked * are required.' };
+  if (type === TIN_TYPE) return { steps: TIN_STEPS, sections: TIN_SECTIONS, lead: 'Fields marked * are required.' };
+  return { steps: STEPS, sections: FIELDS.map(fsList => [{ title: '', fields: fsList }]), lead: 'Fields marked * are required.' };
+}
 
 let me = null, view = '';
 let LOGIN_LEAD = 'Log in with your account.';

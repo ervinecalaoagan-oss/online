@@ -150,6 +150,9 @@ function stripCtrl(s) {
 }
 
 const FULL_REG_TYPES = new Set(['SSS - New Registration', 'Pag-IBIG - New Registration']);
+const TIN_TYPE = 'TIN (BIR) - TIN New Member with ID';
+const TIN_REQ = ['last', 'first', 'dob', 'civil', 'sex', 'pob', 'father_name', 'mother_name', 'mobile', 'email', 'addr'];
+const TIN_OPT = ['mid', 'spouse_name'];
 const SSS_REQ = [
   'last', 'first', 'dob', 'sex', 'civil', 'nationality', 'religion', 'height', 'weight', 'pob', 'addr', 'mobile', 'email',
   'father_last', 'father_first', 'father_dob',
@@ -184,6 +187,20 @@ function cleanApp(src, type) {
     if (!CIVIL_OPTS.includes(d.civil)) return null;
     if (!PURPOSE_OPTS.includes(d.purpose)) return null;
     if (d.purpose === 'Self Employed' && (!d.business || !d.monthly_income)) return null;
+    return d;
+  }
+  if (type === TIN_TYPE) {
+    const d = {};
+    for (const k of TIN_REQ.concat(TIN_OPT)) {
+      const v = stripCtrl(String(src[k] == null ? '' : src[k])).trim().slice(0, 150);
+      if (!v && TIN_REQ.includes(k)) return null;
+      if (v) d[k] = v;
+    }
+    if (!/^[0-9+\-\s()]{7,20}$/.test(d.mobile)) return null;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return null;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dob)) return null;
+    if (!SEX_OPTS.includes(d.sex)) return null;
+    if (!CIVIL_OPTS.includes(d.civil)) return null;
     return d;
   }
   const d = {};
