@@ -31,7 +31,8 @@ const FIELDS = [
    { k: 'addr', l: 'Address (house no., street)', r: 1 }, { k: 'brgy', l: 'Barangay', r: 1 }, { k: 'city', l: 'City / Municipality', r: 1 }, { k: 'prov', l: 'Province', r: 1 }]
 ];
 
-const SSS_TYPE = 'SSS - New Registration';
+const FULL_REG_TYPES = new Set(['SSS - New Registration', 'Pag-IBIG - New Registration']);
+function isFullReg(type) { return FULL_REG_TYPES.has(type); }
 const SSS_STEPS = ['Personal', 'Parents', 'Beneficiaries & Purpose', 'Review'];
 const SSS_SECTIONS = [
   [
@@ -115,7 +116,7 @@ const LAB = {};
 FIELDS.forEach(g => g.forEach(f => LAB[f.k] = f.l));
 const SSS_LAB = {};
 SSS_SECTIONS.forEach(step => step.forEach(sec => sec.fields.forEach(f => SSS_LAB[f.k] = f.l)));
-function labelsFor(type) { return type === SSS_TYPE ? SSS_LAB : LAB; }
+function labelsFor(type) { return isFullReg(type) ? SSS_LAB : LAB; }
 
 let me = null, view = '';
 let LOGIN_LEAD = 'Log in with your account.';

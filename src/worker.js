@@ -149,7 +149,7 @@ function stripCtrl(s) {
   return s.replace(/[\u0000-\u001f\u007f]/g, '');
 }
 
-const SSS_TYPE = 'SSS - New Registration';
+const FULL_REG_TYPES = new Set(['SSS - New Registration', 'Pag-IBIG - New Registration']);
 const SSS_REQ = [
   'last', 'first', 'dob', 'sex', 'civil', 'nationality', 'religion', 'height', 'weight', 'pob', 'addr', 'mobile', 'email',
   'father_last', 'father_first', 'father_dob',
@@ -167,7 +167,7 @@ const PURPOSE_OPTS = ['For Employment', 'Self Employed'];
 
 function cleanApp(src, type) {
   if (!src || typeof src !== 'object' || Array.isArray(src)) return null;
-  if (type === SSS_TYPE) {
+  if (FULL_REG_TYPES.has(type)) {
     const d = {};
     for (const k of SSS_REQ.concat(SSS_OPT)) {
       const v = stripCtrl(String(src[k] == null ? '' : src[k])).trim().slice(0, 150);

@@ -36,7 +36,7 @@ function viewSvc() {
 
 // ---------- form ----------
 function viewForm() {
-  const st = fs, isSSS = st.type === SSS_TYPE;
+  const st = fs, isSSS = isFullReg(st.type);
   const steps = isSSS ? SSS_STEPS : STEPS;
   const stepSections = isSSS ? SSS_SECTIONS : FIELDS.map(fsList => [{ title: '', fields: fsList }]);
   const labMap = labelsFor(st.type);
