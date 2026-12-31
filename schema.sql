@@ -1,6 +1,6 @@
 -- Mary Jane's Assistance - Cloudflare D1 schema
--- Apply locally:  npx wrangler d1 execute mj-assistance-db --local --file=./schema.sql
--- Apply remotely: npx wrangler d1 execute mj-assistance-db --remote --file=./schema.sql
+-- Apply locally:  npx wrangler d1 execute oneline --local --file=./schema.sql
+-- Apply remotely: npx wrangler d1 execute oneline --remote --file=./schema.sql
 
 CREATE TABLE IF NOT EXISTS users (
   username TEXT PRIMARY KEY,

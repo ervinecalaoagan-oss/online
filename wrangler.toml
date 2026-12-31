@@ -12,5 +12,5 @@ run_worker_first = ["/api/*"]
 # Cloudflare D1 database
 [[d1_databases]]
 binding = "DB"
-database_name = "mj-assistance-db"
+database_name = "oneline"
 database_id = "10cd8568-fc29-48d5-8de8-e194ac4b8a75"

@@ -39,7 +39,7 @@ Run these commands inside the `mj` folder:
 npx wrangler login
 
 # 2. Create the D1 database and copy the returned database_id into wrangler.toml
-npx wrangler d1 create mj-assistance-db
+npx wrangler d1 create oneline
 
 # 3. Create the database tables in Cloudflare
 npm run cf:db:init:remote
